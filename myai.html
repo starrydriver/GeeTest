@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>我的AI 问答</title>
+  <style>
+    :root{
+      --bg:#f3f6fb;
+      --card:#ffffff;
+      --accent:#4f46e5;
+      --muted:#6b7280;
+      --user:#1f2937;
+      --assistant:#0f172a;
+      --radius:14px;
+      --shadow: 0 6px 20px rgba(16,24,40,0.08);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,var(--bg),#eef2ff);display:flex;align-items:center;justify-content:center;padding:32px}
+
+    .card{
+      width:860px;max-width:96vw;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;
+      display:flex;flex-direction:column;height:80vh;
+    }
+
+    .header{padding:20px 24px;border-bottom:1px solid rgba(15,23,42,0.04);display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#06b6d4);display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    .title{font-size:16px;font-weight:600;color:var(--assistant)}
+    .subtitle{font-size:12px;color:var(--muted);margin-left:8px}
+
+    .body{flex:1;display:flex;overflow:hidden}
+
+    .sidebar{
+      width:260px;border-right:1px solid rgba(15,23,42,0.04);display:flex;flex-direction:column;background:#fafbfc
+    }
+    .sidebar-header{padding:12px;border-bottom:1px solid rgba(15,23,42,0.04);display:flex;gap:8px}
+    .sidebar-btn{flex:1;padding:8px;border:1px solid rgba(15,23,42,0.08);background:white;border-radius:8px;cursor:pointer;font-size:13px;color:var(--user);display:flex;align-items:center;justify-content:center;gap:4px}
+    .sidebar-btn:hover{background:#f8fafc}
+    .history-list{flex:1;overflow:auto;padding:8px}
+    .history-item{padding:10px 12px;margin-bottom:6px;border-radius:8px;background:white;cursor:pointer;font-size:13px;color:var(--user);border:1px solid transparent;display:flex;align-items:center;gap:8px}
+    .history-item:hover{border-color:var(--accent);background:#f8fafc}
+    .history-item.active{background:linear-gradient(90deg,rgba(79,70,229,0.08),rgba(6,182,212,0.08));border-color:var(--accent)}
+    .history-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .history-del{opacity:0;color:var(--muted);padding:4px;cursor:pointer;font-size:16px}
+    .history-item:hover .history-del{opacity:1}
+    .history-del:hover{color:#ef4444}
+
+    .messages{
+      flex:1;padding:20px;overflow:auto;background:linear-gradient(180deg,rgba(79,70,229,0.03),transparent);
+      display:flex;flex-direction:column;gap:12px
+    }
+
+    .msg{max-width:76%;padding:12px 14px;border-radius:12px;line-height:1.6}
+    .user{align-self:flex-end;background:linear-gradient(90deg,var(--accent),#06b6d4);color:white;border-bottom-right-radius:6px;white-space:pre-wrap}
+    .assistant{align-self:flex-start;background:linear-gradient(90deg,#f8fafc, #eef2ff);color:var(--assistant);border-bottom-left-radius:6px;border:1px solid rgba(79,70,229,0.06)}
+    
+    /* Markdown样式 */
+    .assistant h1, .assistant h2, .assistant h3{margin:0.8em 0 0.5em;font-weight:600}
+    .assistant h1{font-size:1.4em;border-bottom:2px solid rgba(79,70,229,0.1);padding-bottom:0.3em}
+    .assistant h2{font-size:1.2em;border-bottom:1px solid rgba(79,70,229,0.08);padding-bottom:0.2em}
+    .assistant h3{font-size:1.1em}
+    .assistant p{margin:0.5em 0}
+    .assistant ul, .assistant ol{margin:0.5em 0;padding-left:1.8em}
+    .assistant li{margin:0.3em 0}
+    .assistant code{background:rgba(79,70,229,0.08);padding:2px 6px;border-radius:4px;font-family:monospace;font-size:0.9em}
+    .assistant pre{background:rgba(79,70,229,0.06);padding:10px;border-radius:6px;overflow-x:auto;margin:0.5em 0}
+    .assistant pre code{background:transparent;padding:0}
+    .assistant strong{font-weight:600;color:#1f2937}
+    .assistant em{font-style:italic;color:#4b5563}
+    .assistant blockquote{border-left:3px solid var(--accent);padding-left:12px;margin:0.5em 0;color:#6b7280}
+    .assistant table{border-collapse:collapse;margin:0.5em 0;width:100%}
+    .assistant th, .assistant td{border:1px solid rgba(79,70,229,0.1);padding:6px 10px;text-align:left}
+    .assistant th{background:rgba(79,70,229,0.08);font-weight:600}
+
+    .meta{font-size:12px;color:var(--muted);margin-top:6px}
+
+    .inputbar{padding:14px;border-top:1px solid rgba(15,23,42,0.04);display:flex;gap:12px;align-items:center}
+    .input{flex:1;display:flex;gap:8px;align-items:center;background:#f8fafc;padding:10px;border-radius:12px}
+    textarea{width:100%;border:0;resize:none;background:transparent;font-size:14px;padding:6px;outline:none;color:var(--user);max-height:120px}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:600;transition:all 0.2s}
+    .btn:disabled{opacity:0.6;cursor:not-allowed}
+    .btn.stop{background:#ef4444}
+    .btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 12px rgba(79,70,229,0.3)}
+
+    .small{font-size:12px;color:var(--muted)}
+
+    /* 滚动样式 */
+    .messages::-webkit-scrollbar{width:10px}
+    .messages::-webkit-scrollbar-thumb{background:rgba(15,23,42,0.06);border-radius:10px}
+
+    /* 流式光标效果 */
+    .cursor{display:inline-block;width:8px;height:12px;background:var(--accent);margin-left:6px;border-radius:2px;animation:blink 1s steps(2) infinite}
+    @keyframes blink{50%{opacity:0}}
+
+    .top-right-controls{margin-left:auto;display:flex;gap:8px;align-items:center}
+    .toggle{background:transparent;border:1px solid rgba(15,23,42,0.06);padding:6px 8px;border-radius:8px;font-size:13px;color:var(--muted);cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="card" role="application" aria-label="AI 问答助手">
+    <div class="header">
+      <div class="logo">AI</div>
+      <div>
+        <div class="title">我的AI 问答助手</div>
+        <div class="subtitle">清新ui · 流式输出 · 保留历史记录</div>
+      </div>
+      <div class="top-right-controls">
+        <button id="clearBtn" class="toggle">清空记录</button>
+        <button id="toggleSources" class="toggle">显示来源</button>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="sidebar">
+        <div class="sidebar-header">
+          <button id="newChatBtn" class="sidebar-btn" title="新建对话">
+            <span>➕</span>
+            <span>新对话</span>
+          </button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div class="inputbar">
+          <div class="input">
+            <textarea id="inputText" rows="1" placeholder="请输入你的问题，例如：分析黄骅数据"></textarea>
+          </div>
+          <button id="sendBtn" class="btn">发送</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Markdown解析库 -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="/myai.js"></script>
+</body>
+</html>

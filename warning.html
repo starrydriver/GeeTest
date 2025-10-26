@@ -1,0 +1,2346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黄骅盐碱地预警系统</title>
+    <!-- 引入Leaflet依赖（map.js依赖） -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- 引入MarkerCluster插件（处理大量点位聚合） -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.2/dist/echarts.min.js"></script>
+    <style>
+        /* 保持原有样式不变，仅补充地图相关样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0c274b 0%, #1a3b5a 100%);
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .content-body {
+            padding: 20px;
+            max-width: 1920px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: rgba(16, 35, 60, 0.8);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(64, 146, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, #00c6ff, #0072ff, #00c6ff);
+            background-size: 200% 100%;
+            animation: shimmer 3s infinite linear;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+        }
+
+        .header-left i {
+            font-size: 28px;
+            margin-right: 15px;
+            color: #00c6ff;
+        }
+
+        .header-left span {
+            font-size: 28px;
+            font-weight: bold;
+            background: linear-gradient(to right, #00c6ff, #0072ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 10px rgba(0, 198, 255, 0.3);
+        }
+
+        .header-time {
+            font-size: 20px;
+            color: #b3e2f2;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 8px 20px;
+            border-radius: 6px;
+            border: 1px solid rgba(64, 146, 255, 0.3);
+        }
+
+        .content-con {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            gap: 20px;
+            width: 100%;
+            max-width: 100%;
+        }
+
+        .public-bg {
+            background: rgba(16, 35, 60, 0.7);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(64, 146, 255, 0.15);
+            height: 100%;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .public-bg:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            border-color: rgba(64, 146, 255, 0.4);
+        }
+
+        .public-bg::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(0, 198, 255, 0.05) 0%, rgba(0, 114, 255, 0.05) 100%);
+            z-index: -1;
+        }
+
+        .public-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(64, 146, 255, 0.3);
+            color: #b3e2f2;
+            display: flex;
+            align-items: center;
+        }
+
+        .public-title i {
+            margin-right: 8px;
+            color: #00c6ff;
+        }
+
+        .left-body, .right-body {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .center-body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map {
+            height: 750px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(64, 146, 255, 0.2);
+        }
+
+        .top-body {
+            display: flex;
+            gap: 15px;
+        }
+
+        .top-left, .top-right {
+            flex: 1;
+            padding: 15px;
+            background: rgba(10, 25, 47, 0.6);
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid rgba(64, 146, 255, 0.2);
+        }
+
+        .top-left-title h6 {
+            font-size: 16px;
+            color: #b3e2f2;
+            margin-bottom: 10px;
+        }
+
+        .top-left-title span {
+            font-size: 14px;
+            color: #fff;
+        }
+
+        .top-left-title b {
+            font-size: 28px;
+            color: #ffcc00;
+            margin-right: 5px;
+        }
+
+        .top-left-title img {
+            width: 60px;
+            margin-top: 10px;
+            opacity: 0.8;
+        }
+
+        .title-nav {
+            height: 250px;
+        }
+
+        .top5-ul ul {
+            list-style: none;
+        }
+
+        .top5-ul li {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            background: rgba(10, 25, 47, 0.6);
+            border-radius: 6px;
+            border-left: 4px solid #ffcc00;
+            transition: all 0.3s ease;
+        }
+
+        .top5-ul li:hover {
+            background: rgba(20, 45, 80, 0.8);
+            transform: translateX(5px);
+        }
+
+        .top5-ul li:nth-child(2) {
+            border-left-color: #ff6666;
+        }
+
+        .top5-ul li:nth-child(3) {
+            border-left-color: #ff9966;
+        }
+
+        .top5-ul li:nth-child(4) {
+            border-left-color: #66ccff;
+        }
+
+        .top5-ul li:nth-child(5) {
+            border-left-color: #66ffcc;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            margin-top: 30px;
+            color: #8ca0b3;
+            font-size: 14px;
+            border-top: 1px solid rgba(64, 146, 255, 0.2);
+        }
+
+        .data-card {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .data-item {
+            flex: 1 1 calc(33.333% - 10px);
+            min-width: 100px;
+            max-width: none;
+            background: rgba(10, 25, 47, 0.6);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid rgba(64, 146, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .data-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            border-color: rgba(64, 146, 255, 0.5);
+        }
+
+        .data-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ffcc00;
+            margin: 10px 0;
+        }
+
+        .data-label {
+            font-size: 14px;
+            color: #b3e2f2;
+        }
+
+        .data-trend {
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 5px;
+        }
+
+        .trend-up {
+            color: #ff6666;
+        }
+
+        .trend-down {
+            color: #66ff99;
+        }
+
+        .warning-indicator {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .warning-high {
+            background: #ff3333;
+            color: white;
+        }
+
+        .warning-medium {
+            background: #ff9933;
+            color: white;
+        }
+
+        .warning-low {
+            background: #33cc33;
+            color: white;
+        }
+
+        /* 补充地图相关样式 */
+        #map {
+            height: 100%;
+            width: 100%;
+            border-radius: 8px;
+        }
+
+        .marker-cluster {
+            background: rgba(0, 114, 255, 0.8);
+            color: white;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 30px;
+            font-weight: bold;
+        }
+
+        .custom-tooltip {
+            background: rgba(16, 35, 60, 0.9);
+            border: 1px solid #00c6ff;
+            border-radius: 6px;
+            padding: 8px;
+        }
+
+        .region-tooltip {
+            background: rgba(16, 35, 60, 0.8);
+            border: 1px solid #409EFF;
+            border-radius: 4px;
+            padding: 3px 8px;
+        }
+
+        /* 盐碱地块样式 */
+        .saline-area-polygon {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .saline-area-polygon:hover {
+            filter: brightness(1.2);
+        }
+
+        .area-label-marker {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        .area-label {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            white-space: nowrap;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .area-tooltip {
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .area-tooltip strong {
+            color: #00c6ff;
+            font-size: 14px;
+        }
+
+        /* 时间预警模块响应式优化 */
+        .time-warning-container {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+        }
+        
+        .time-range-selector {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .time-range-selector label {
+            white-space: nowrap;
+        }
+        
+        .time-range-selector input {
+            flex: 1;
+            min-width: 120px;
+        }
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 4px;
+            color: white;
+            z-index: 9999;
+            max-width: 300px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .notification-error {
+            background-color: #f56565;
+        }
+
+        .notification-success {
+            background-color: #48bb78;
+        }
+
+        .notification-info {
+            background-color: #4299e1;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 1400px) {
+            .content-con {
+                grid-template-columns: 1fr 1.5fr 1fr;
+                gap: 15px;
+            }
+            
+            .header-left span {
+                font-size: 24px;
+            }
+            
+            .public-title {
+                font-size: 16px;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .content-con {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .center-body {
+                order: -1; /* 地图优先显示 */
+            }
+
+            .left-body, .right-body {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+            }
+            
+            .map {
+                height: 500px;
+            }
+            
+            .data-card {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+            }
+            
+            .data-item {
+                flex: none;
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                font-size: 14px;
+            }
+            
+            .header {
+                flex-direction: column;
+                text-align: center;
+                gap: 15px;
+                padding: 15px 20px;
+            }
+            
+            .header-left {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .header-left i {
+                font-size: 24px;
+                margin-right: 0;
+            }
+            
+            .header-left span {
+                font-size: 20px;
+            }
+            
+            .header-time {
+                font-size: 16px;
+                padding: 6px 15px;
+            }
+            
+            .content-body {
+                padding: 15px;
+            }
+
+            .top-body {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .left-body, .right-body {
+                grid-template-columns: 1fr;
+            }
+
+            .data-card {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .data-item {
+                flex: 1 1 100%;
+                min-width: 100%;
+                max-width: 100%;
+            }
+            
+            .map {
+                height: 400px;
+            }
+            
+            .public-title {
+                font-size: 14px;
+                flex-wrap: wrap;
+            }
+            
+            .public-title > div {
+                margin-top: 10px;
+                width: 100%;
+            }
+            
+            /* 地图按钮响应式 */
+            .public-title button {
+                font-size: 12px;
+                padding: 3px 6px;
+                margin-left: 3px !important;
+            }
+            
+            .public-title button i {
+                display: none; /* 小屏隐藏图标 */
+            }
+            
+            /* 时间预警模块响应式 */
+            .time-range-selector {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .time-range-selector label {
+                display: block;
+                margin-bottom: 5px;
+            }
+            
+            .time-range-selector input,
+            .time-range-selector button {
+                width: 100%;
+                margin: 0 !important;
+            }
+            
+            /* 表格响应式 */
+            .warning-periods {
+                overflow-x: auto;
+            }
+            
+            .warning-periods table {
+                min-width: 600px;
+            }
+            
+            .top5-ul li {
+                flex-wrap: wrap;
+                gap: 5px;
+            }
+            
+            .top5-ul li span {
+                flex: 1 1 auto;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header-left span {
+                font-size: 18px;
+            }
+            
+            .header-time {
+                font-size: 14px;
+            }
+            
+            .data-value {
+                font-size: 20px;
+            }
+            
+            .data-label {
+                font-size: 12px;
+            }
+            
+            .public-title {
+                font-size: 13px;
+            }
+            
+            .map {
+                height: 300px;
+            }
+            
+            /* 隐藏不必要的信息 */
+            .data-trend {
+                font-size: 10px;
+            }
+            
+            /* 按钮文字简化 */
+            .public-title button {
+                padding: 2px 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="content-body">
+        <div class="header">
+            <div class="header-left">
+                <i class="fas fa-map-marked-alt"></i>
+                <span>黄骅盐碱地预警系统</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <a href="index.html" style="background: #00c6ff; color: white; padding: 8px 20px; border-radius: 6px; text-decoration: none; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(64, 146, 255, 0.3); transition: all 0.3s ease;">
+                    <i class="fas fa-chart-line"></i>
+                    <span>数据平台</span>
+                </a>
+                <div class="header-time">
+                    <span id="time">2023年10月15日 14:30:45 星期日</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="content-con">
+                <div class="left-body">
+                    <div class="left-top public-bg">
+                        <div class="public-title">
+                            <i class="fas fa-tachometer-alt"></i>
+                            黄骅市盐碱地监测概况
+                            <span style="font-size: 12px; color: #ffcc00; font-weight: normal; margin-left: 10px;" id="dataTimeRange">
+                                (近30天数据: -- 至 --)
+                            </span>
+                        </div>
+                        <div class="top-body">
+                            <div class="top-left">
+                                <div class="top-left-title">
+                                    <h6>盐碱地面积</h6>
+                                    <span style="font-size: 12px; color: #8ca0b3;">(估算值 - 近30天平均)</span>
+                                    <span><b id="salineArea">--</b>公顷</span>
+                                    <div class="data-trend trend-up" id="salineAreaTrend">
+                                        <i class="fas fa-arrow-up"></i> 较前30天<span id="salineAreaChange">--</span>%
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="top-right">
+                                <div class="top-left-title">
+                                    <h6>平均盐碱化程度</h6>
+                                    <span style="font-size: 12px; color: #8ca0b3;">(全市平均 - 近30天平均)</span>
+                                    <span><b id="salineDegree">--</b>%</span>
+                                    <div class="data-trend trend-down" id="salineDegreeTrend">
+                                        <i class="fas fa-arrow-down"></i> 较前30天<span id="salineDegreeChange">--</span>%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="data-card">
+                            <div class="data-item">
+                                <div class="data-label">
+                                    监测点位
+                                    <i class="fas fa-info-circle" style="font-size: 10px; color: #8ca0b3; cursor: help;" 
+                                       title="全市所有监测点总数(近30天平均)"></i>
+                                </div>
+                                <div class="data-value" id="monitorPoints">--</div>
+                                <div class="data-trend trend-up" id="monitorPointsTrend">
+                                    <i class="fas fa-arrow-up"></i> 较前30天<span id="monitorPointsChange">--</span>个
+                                </div>
+                            </div>
+                            <div class="data-item">
+                                <div class="data-label">
+                                    预警区域
+                                    <i class="fas fa-info-circle" style="font-size: 10px; color: #8ca0b3; cursor: help;" 
+                                       title="盐度>60%的高风险区域数(近30天平均)"></i>
+                                </div>
+                                <div class="data-value" id="warningAreas">--</div>
+                                <div class="data-trend trend-down" id="warningAreasTrend">
+                                    <i class="fas fa-arrow-down"></i> 较前30天<span id="warningAreasChange">--</span>个
+                                </div>
+                            </div>
+                            <div class="data-item">
+                                <div class="data-label">
+                                    改善区域
+                                    <i class="fas fa-info-circle" style="font-size: 10px; color: #8ca0b3; cursor: help;" 
+                                       title="盐度<30%的低风险区域数(近30天平均)"></i>
+                                </div>
+                                <div class="data-value" id="improvedAreas">--</div>
+                                <div class="data-trend trend-up" id="improvedAreasTrend">
+                                    <i class="fas fa-arrow-up"></i> 较前30天<span id="improvedAreasChange">--</span>个
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 15px; margin-bottom: 5px; padding: 12px; background: rgba(0, 198, 255, 0.1); border-radius: 6px; border-left: 3px solid #00c6ff;">
+                            <div style="font-size: 12px; color: #b3e2f2; margin-bottom: 8px; font-weight: bold;">
+                                <i class="fas fa-info-circle"></i> 数据说明
+                            </div>
+                            <div style="font-size: 11px; color: #8ca0b3; line-height: 1.8; word-wrap: break-word; word-break: break-all;">
+                                • 数据时效：近30天监测数据平均值<br>
+                                • 时间范围：<span id="dataRangeDetail" style="color: #ffcc00;">--</span><br>
+                                • 对比基准：与前30天（第31-60天）<br>&nbsp;&nbsp;平均值对比<br>
+                                • 监测范围：黄骅市全市18个乡镇所有<br>&nbsp;&nbsp;监测点<br>
+                                • 面积计算：监测点数×2.5公顷（估算值）
+                            </div>
+                        </div>
+                    </div>
+                    <div class="left-con public-bg">
+                        <div class="public-title">
+                            <i class="fas fa-chart-pie"></i>
+                            盐碱地类型占比
+                        </div>
+                        <div class="title-nav" id="huaxing"></div>
+                    </div>
+
+                </div>
+
+                <div class="center-body">
+                    <div class="map public-bg">
+                        <div class="public-title">
+                            <i class="fas fa-map"></i>
+                            黄骅盐碱地分布图
+                            <!-- 可添加地图控制按钮 -->
+                            <div style="float: right; font-size: 14px;">
+                                <button id="refreshDataBtn" style="background: #0072ff; border: none; color: white; padding: 3px 8px; border-radius: 4px; margin-left: 5px; cursor: pointer;">
+                                    <i class="fas fa-sync-alt"></i> 刷新数据
+                                </button>
+                                <button id="showSalineBtn" style="background: #0072ff; border: none; color: white; padding: 3px 8px; border-radius: 4px; margin-left: 5px; cursor: pointer;">
+                                    <i class="fas fa-map-marker-alt"></i> 显示监测点
+                                </button>
+                                <button id="showAreaBtn" style="background: #00c6ff; border: none; color: white; padding: 3px 8px; border-radius: 4px; margin-left: 5px; cursor: pointer;">
+                                    <i class="fas fa-shapes"></i> 显示盐碱地块
+                                </button>
+                            </div>
+                        </div>
+                        <div id="map" style="height: 90%; width: 100%;"></div>
+                    </div>
+                </div>
+
+                <div class="right-body">
+                    <div class="right-top public-bg">
+                        <div class="public-title">
+                            <i class="fas fa-list-ol"></i>
+                            盐碱地严重程度TOP5
+                        </div>
+                        <div class="title-nav">
+                            <div class="top5-ul">
+                                <ul id="top5List">
+                                    <li>
+                                        <span>1</span>
+                                        <span>南排河镇</span>
+                                        <span class="warning-indicator warning-high">严重</span>
+                                        <span>45.6%</span>
+                                    </li>
+                                    <li>
+                                        <span>2</span>
+                                        <span>吕桥镇</span>
+                                        <span class="warning-indicator warning-high">严重</span>
+                                        <span>42.3%</span>
+                                    </li>
+                                    <li>
+                                        <span>3</span>
+                                        <span>齐家务乡</span>
+                                        <span class="warning-indicator warning-medium">中度</span>
+                                        <span>38.7%</span>
+                                    </li>
+                                    <li>
+                                        <span>4</span>
+                                        <span>官庄乡</span>
+                                        <span class="warning-indicator warning-medium">中度</span>
+                                        <span>35.2%</span>
+                                    </li>
+                                    <li>
+                                        <span>5</span>
+                                        <span>黄骅镇</span>
+                                        <span class="warning-indicator warning-low">轻度</span>
+                                        <span>28.9%</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="right-con public-bg">
+                        <div class="public-title">
+                            <i class="fas fa-chart-line"></i>
+                            主要地区盐碱化变化趋势
+                        </div>
+                        <div class="title-nav" id="zhexian"></div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- 时间预警模块 -->
+        <div class="time-warning-container public-bg" style="margin-top: 20px; padding: 20px;">
+            <div class="public-title">
+                <i class="fas fa-exclamation-triangle"></i>
+                时间预警
+            </div>
+            <div class="time-warning-content">
+                <div class="time-range-selector" style="margin-bottom: 15px;">
+                    <label for="startMonth" style="margin-right: 10px;">开始月份:</label>
+                    <input type="month" id="startMonth" style="margin-right: 20px; padding: 5px; background: rgba(10, 25, 47, 0.8); border: 1px solid rgba(64, 146, 255, 0.3); color: white; border-radius: 4px;">
+                    
+                    <label for="endMonth" style="margin-right: 10px;">结束月份:</label>
+                    <input type="month" id="endMonth" style="margin-right: 20px; padding: 5px; background: rgba(10, 25, 47, 0.8); border: 1px solid rgba(64, 146, 255, 0.3); color: white; border-radius: 4px;">
+                    
+                    <button id="analyzeBtn" style="background: #0072ff; border: none; color: white; padding: 5px 15px; border-radius: 4px; cursor: pointer;">
+                        <i class="fas fa-search"></i> 分析
+                    </button>
+                </div>
+                
+                <div class="time-warning-chart" style="height: 300px; margin-bottom: 15px;">
+                    <div id="ndviTimeChart" style="width: 100%; height: 100%;"></div>
+                </div>
+                
+                <div class="warning-periods" style="max-height: 200px; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background: rgba(10, 25, 47, 0.8);">
+                                <th style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(64, 146, 255, 0.3);">预警时间</th>
+                                <th style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(64, 146, 255, 0.3);">监测点</th>
+                                <th style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(64, 146, 255, 0.3);">区域</th>
+                                <th style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(64, 146, 255, 0.3);">NDVI变化</th>
+                                <th style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(64, 146, 255, 0.3);">盐分值</th>
+                                <th style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(64, 146, 255, 0.3);">预警级别</th>
+                            </tr>
+                        </thead>
+                        <tbody id="warningPeriodsTable">
+                            <tr>
+                                <td colspan="6" style="padding: 20px; text-align: center; color: #8ca0b3;">暂无预警数据</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            黄骅盐碱地预警系统 &copy; 2023 | 数据更新时间: <span id="updateTime">--</span>
+        </div>
+    </div>
+
+    <!-- AI助手悬浮按钮 -->
+    <button id="aiFloatBtn" style="position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #4f46e5, #06b6d4); color: white; border: none; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4); cursor: pointer; z-index: 1000; display: flex; align-items: center; justify-content: center; font-size: 24px; transition: all 0.3s ease;">
+        <i class="fas fa-robot"></i>
+    </button>
+
+    <!-- AI对话模态框 -->
+    <div id="aiModal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 9999; align-items: center; justify-content: center;">
+        <div style="width: 90%; max-width: 860px; height: 80vh; background: white; border-radius: 14px; overflow: hidden; box-shadow: 0 6px 20px rgba(16,24,40,0.08);">
+            <iframe id="aiFrame" src="./myai.html" style="width: 100%; height: 100%; border: none;"></iframe>
+        </div>
+    </div>
+
+    <!-- 导入map.js模块（注意路径需根据实际存放位置调整） -->
+    <script>
+        // 设置应用版本号
+        window.APP_VERSION = '1.0.0';
+    </script>
+    <script type="module">
+        import { initMap, addRegions, addMarkers, addSalineAreas, clearMarkers } from './warning_map.js';
+
+        // ============ 盐度值转换函数 ============
+        // 将 NDI [-1, 1] 转换为盐碱化程度 [0, 1]
+        // 值越高表示盐碱化越严重
+        function convertNDIToSalinity(ndiValue) {
+            if (typeof ndiValue !== 'number' || !isFinite(ndiValue)) {
+                return 0;
+            }
+            // 将 [-1, 1] 映射到 [0, 1]
+            return (ndiValue + 1) / 2;
+        }
+
+        // 批量转换数据中的盐度值
+        function convertDataSalinity(data) {
+            if (!data || !Array.isArray(data)) return data;
+            
+            return data.map(point => ({
+                ...point,
+                salinity: convertNDIToSalinity(point.salinity)
+            }));
+        }
+        
+        // ============ CSV 文件读取与解析 ============
+        // 全局缓存预测数据
+        let predictionsDataCache = null;
+
+        // 从 data.csv 加载预测数据
+        async function loadPredictionsData() {
+            if (predictionsDataCache) {
+                return predictionsDataCache;
+            }
+
+            try {
+                const response = await fetch('./data.csv');
+                if (!response.ok) {
+                    throw new Error('无法读取 data.csv 文件');
+                }
+
+                const csvText = await response.text();
+                const lines = csvText.split('\n').filter(line => line.trim() !== '');
+                if (lines.length === 0) {
+                    throw new Error('CSV文件为空');
+                }
+
+                const headers = lines[0].split(',').map(h => h.trim());
+                const rawData = [];
+
+                for (let i = 1; i < lines.length; i++) {
+                    const values = lines[i].split(',').map(v => v.trim());
+                    if (values.length === headers.length) {
+                        const row = {};
+                        headers.forEach((header, index) => {
+                            row[header] = values[index];
+                        });
+                        rawData.push(row);
+                    }
+                }
+
+                // 转换数据格式
+                predictionsDataCache = rawData.map(row => ({
+                    region: row['区域'],
+                    month: row['月份'], // YYYY-MM 格式
+                    date: new Date(row['月份'] + '-01'), // 转换为日期对象
+                    ndvi: parseFloat(row['NDVI均值']) || 0,
+                    salinity: parseFloat(row['盐度均值']) || 0, // 保持原始 [-1,1] 范围
+                    precipitation: parseFloat(row['降水均值(mm)']) || 0
+                }));
+
+                console.log(`✅ 成功从 data.csv 加载 ${predictionsDataCache.length} 条预测数据`);
+                return predictionsDataCache;
+            } catch (error) {
+                console.error('❌ 加载 data.csv 失败:', error);
+                showNotification('加载预测数据失败: ' + error.message, 'error');
+                return [];
+            }
+        }
+        
+        // 设置应用版本号
+        window.APP_VERSION = '1.0.0';
+
+        // ============ 以下是原有代码 ============
+        
+        // 顶部时间
+        function getTime(){
+            var myDate = new Date();
+            var myYear = myDate.getFullYear();
+            var myMonth = myDate.getMonth()+1;
+            var myToday = myDate.getDate();
+            var myDay = myDate.getDay();
+            var myHour = myDate.getHours();
+            var myMinute = myDate.getMinutes();
+            var mySecond = myDate.getSeconds();
+            var week = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+            var nowTime;
+
+            nowTime = myYear+'年'+fillZero(myMonth)+'月'+fillZero(myToday)+'日'+'&nbsp;&nbsp;'+fillZero(myHour)+':'+fillZero(myMinute)+':'+fillZero(mySecond)+'&nbsp;&nbsp;'+week[myDay]+'&nbsp;&nbsp;';
+            document.getElementById('time').innerHTML = nowTime;
+        };
+
+        function fillZero(str){
+            return str < 10 ? '0' + str : str;
+        }
+
+        // 初始化图表（保持原有图表逻辑不变）
+        function initCharts() {
+            // 饼图 - 盐碱地类型占比
+            var pieChart = echarts.init(document.getElementById('huaxing'));
+            // 初始化为空的饼图，真实数据通过 updateHuaxingPie 填充
+            var pieOption = {
+                tooltip: { trigger: 'item', formatter: '{a} <br/>{b}: {c} ({d}%)' },
+                legend: { 
+                    orient: 'horizontal', 
+                    bottom: 10, 
+                    left: 'center',
+                    textStyle: { color: '#b3e2f2', fontSize: 12 } 
+                },
+                series: [{
+                    name: '盐碱地类型', 
+                    type: 'pie', 
+                    radius: ['40%', '65%'],
+                    center: ['50%', '45%'],
+                    itemStyle: { borderRadius: 10, borderColor: '#0c274b', borderWidth: 2 },
+                    label: { show: false },
+                    emphasis: { 
+                        label: { show: false },
+                        scale: true,
+                        scaleSize: 10
+                    },
+                    labelLine: { show: false },
+                    data: [],
+                    color: ['#5ab1ef', '#f9cf67', '#e92b77']
+                }]
+            };
+            pieChart.setOption(pieOption);
+            // 暴露实例，供后续更新使用
+            window.huaxingChart = pieChart;
+
+
+            // 折线图 - 主要地区盐碱化变化趋势（初始化为空，等待真实数据）
+            var lineChart = echarts.init(document.getElementById('zhexian'));
+            var lineOption = {
+                tooltip: { 
+                    trigger: 'axis',
+                    formatter: function(params) {
+                        let result = params[0].axisValue + '<br/>';
+                        params.forEach(param => {
+                            result += `${param.seriesName}: ${param.value.toFixed(2)}%<br/>`;
+                        });
+                        return result;
+                    }
+                },
+                legend: {
+                    data: [],
+                    textStyle: { color: '#b3e2f2', fontSize: 12 },
+                    top: 5,
+                    left: 'center',
+                    type: 'scroll',
+                    orient: 'horizontal',
+                    pageIconColor: '#00c6ff',
+                    pageIconInactiveColor: '#666',
+                    pageTextStyle: { color: '#b3e2f2' }
+                },
+                grid: { left: '8%', right: '4%', bottom: '8%', top: '25%', containLabel: true },
+                xAxis: {
+                    type: 'category', 
+                    boundaryGap: false,
+                    data: [],
+                    axisLine: { lineStyle: { color: '#b3e2f2' } },
+                    axisLabel: { color: '#b3e2f2', fontSize: 11 }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '盐碱化程度(%)',
+                    nameTextStyle: { color: '#b3e2f2', fontSize: 11 },
+                    axisLine: { lineStyle: { color: '#b3e2f2' } },
+                    axisLabel: { color: '#b3e2f2', fontSize: 11 },
+                    splitLine: { lineStyle: { color: 'rgba(179, 226, 242, 0.2)' } }
+                },
+                series: []
+            };
+            lineChart.setOption(lineOption);
+            // 暴露实例，供后续更新使用
+            window.zhexianChart = lineChart;
+
+
+            // 响应窗口大小变化
+            window.addEventListener('resize', function() {
+                pieChart.resize();
+                lineChart.resize();
+            });
+        }
+
+        // 初始化地图（使用map.js中的功能）
+        let map, markerLayer, areaLayer;
+        function initMapModule() {
+            // 初始化地图（黄骅市中心坐标）
+            map = initMap({
+                containerId: 'map',
+                center: [38.48, 117.33], // 黄骅市中心更精确坐标
+                zoom: 11,
+                onBlankClick: (e) => {
+                    console.log('地图空白处点击:', e.latlng);
+                }
+            });
+
+            // 加载行政区域（乡镇边界）
+            addRegions(map, (region) => {
+                console.log('选中区域:', region.name);
+                // 可在此处加载该区域的详细数据
+            });
+        }
+
+        // 从后端API获取真实数据
+        let realMonitoringData = [];
+        let realSalineAreas = [];
+
+        // 获取盐碱地监测数据（修改为获取近30天数据）
+        async function fetchMonitoringData() {
+            try {
+                showNotification('正在获取监测数据...', 'info');
+                
+                // 计算时间范围
+                const endDate = new Date();
+                const startDate = new Date();
+                startDate.setDate(endDate.getDate() - 30);
+                
+                // 更新页面显示的时间范围
+                const startDateStr = formatDate(startDate);
+                const endDateStr = formatDate(endDate);
+                
+                document.getElementById('dataTimeRange').textContent = `(近30天数据: ${startDateStr} 至 ${endDateStr})`;
+                document.getElementById('dataRangeDetail').textContent = `${startDateStr} 至 ${endDateStr}`;
+                
+                // 获取近30天的数据
+                const response = await fetch('http://localhost:5000/api/data');
+                if (!response.ok) {
+                    throw new Error('网络响应不正常');
+                }
+                const result = await response.json();
+                if (result.success) {
+                    // 转换数据格式以适应地图显示，并转换盐度值 [-1,1] -> [0,1]
+                    realMonitoringData = result.data.map((point, index) => ({
+                        name: point.name || `监测点${index + 1}`,
+                        coordinates: point.coordinates,
+                        salinity: convertNDIToSalinity(point.salinity), // 转换盐度值
+                        ndvi: point.ndvi,
+                        temperature: point.temperature,
+                        precipitation: point.precipitation,
+                        region: point.region || null,
+                        date: new Date().toISOString().split('T')[0]
+                    }));
+                    console.log('成功获取监测数据:', realMonitoringData.length, '个点');
+
+                    // 更新统计数据（statistics应该是近30天的平均统计）
+                    updateStatistics(result.statistics, result.lastMonthStatistics);
+                    // 更新左侧饼图
+                    if (typeof updateHuaxingPie === 'function') updateHuaxingPie();
+                    // 更新趋势图
+                    updateRegionTrendChart();
+                    showNotification('成功获取监测数据', 'success');
+                    return realMonitoringData;
+                } else {
+                    console.error('获取数据失败:', result.error);
+                    showNotification('获取监测数据失败: ' + result.error, 'error');
+                    return [];
+                }
+            } catch (error) {
+                console.error('获取监测数据出错:', error);
+                showNotification('获取监测数据出错: ' + error.message, 'error');
+                return [];
+            }
+        }
+        
+        // 格式化日期为 YYYY-MM-DD
+        function formatDate(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // 获取盐碱预警区域数据
+        async function fetchSalineAlertData() {
+            try {
+                showNotification('正在获取盐碱预警数据...', 'info');
+                const response = await fetch('http://localhost:5000/api/salinity-alert', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        salinityThreshold: 0.1,  // 盐度阈值（已转换为 [0,1] 范围，对应NDI的0.2）
+                        ndviThreshold: 0.3       // NDVI阈值
+                    })
+                });
+                if (!response.ok) {
+                    throw new Error('网络响应不正常');
+                }
+                const result = await response.json();
+                if (result.success) {
+                    // 转换数据格式，并转换盐度值
+                    const riskPoints = result.data.map(point => ({
+                        ...point,
+                        salinity: convertNDIToSalinity(point.salinity) // 转换盐度值
+                    })).filter(point => point.salinityRisk > 0);
+
+                    // 将高风险点分组为区域
+                    const regions = groupPointsToRegions(riskPoints);
+                    realSalineAreas = regions.map(region => ({
+                        name: region.name,
+                        level: region.avgSalinity,
+                        area: Math.round(region.area),
+                        coordinates: region.coordinates,
+                        avgRisk: region.avgRisk,
+                        maxRisk: region.maxRisk,
+                        points: region.points
+                    }));
+                    console.log('成功获取盐碱预警区域:', realSalineAreas.length, '个区域');
+                    console.log('区域数据示例:', realSalineAreas[0]);
+                    showNotification('成功获取盐碱预警数据', 'success');
+                    return realSalineAreas;
+                } else {
+                    console.error('获取盐碱预警数据失败:', result.error);
+                    showNotification('获取盐碱预警数据失败: ' + result.error, 'error');
+                    return [];
+                }
+            } catch (error) {
+                console.error('获取盐碱预警数据出错:', error);
+                showNotification('获取盐碱预警数据出错: ' + error.message, 'error');
+                return [];
+            }
+        }
+
+        // 将点分组为区域 - 基于真实区域数据优化
+        function groupPointsToRegions(points) {
+            // 按区域分组，而不是简单的距离聚类
+            const regionGroups = {};
+            
+            points.forEach(point => {
+                const regionName = point.region || '未知区域';
+                if (!regionGroups[regionName]) {
+                    regionGroups[regionName] = {
+                        name: regionName,
+                        points: [],
+                        totalRisk: 0,
+                        maxRisk: 0
+                    };
+                }
+                regionGroups[regionName].points.push(point);
+                regionGroups[regionName].totalRisk += point.totalRisk || point.salinityRisk || 0;
+                regionGroups[regionName].maxRisk = Math.max(regionGroups[regionName].maxRisk, point.totalRisk || point.salinityRisk || 0);
+            });
+
+            // 转换为区域数组
+            const regions = Object.values(regionGroups).map(region => {
+                const avgRisk = region.totalRisk / region.points.length;
+                const avgSalinity = region.points.reduce((sum, p) => sum + (p.salinity || 0), 0) / region.points.length;
+                
+                // 计算区域边界坐标
+                const coordinates = calculateRegionCoordinates(region.points);
+                
+                return {
+                    name: region.name,
+                    points: region.points,
+                    avgSalinity: avgSalinity,
+                    avgRisk: avgRisk,
+                    maxRisk: region.maxRisk,
+                    area: Math.round(region.points.length * 2.5), // 基于点数估算面积
+                    coordinates: coordinates
+                };
+            });
+
+            // 按风险程度排序
+            regions.sort((a, b) => b.avgRisk - a.avgRisk);
+
+            return regions;
+        }
+
+        // 计算两点之间的距离（公里）
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // 地球半径（公里）
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            const distance = R * c;
+            return distance;
+        }
+
+        // 计算区域边界坐标 - 生成凸包多边形
+        function calculateRegionCoordinates(points) {
+            if (points.length === 0) return [];
+            if (points.length === 1) {
+                // 单个点，创建小正方形
+                const lat = points[0].coordinates[1];
+                const lon = points[0].coordinates[0];
+                const offset = 0.005; // 约500米
+                return [
+                    [lat - offset, lon - offset],
+                    [lat - offset, lon + offset],
+                    [lat + offset, lon + offset],
+                    [lat + offset, lon - offset],
+                    [lat - offset, lon - offset]
+                ];
+            }
+
+            // 计算边界框
+            let minLat = points[0].coordinates[1];
+            let maxLat = points[0].coordinates[1];
+            let minLon = points[0].coordinates[0];
+            let maxLon = points[0].coordinates[0];
+
+            points.forEach(point => {
+                const lat = point.coordinates[1];
+                const lon = point.coordinates[0];
+                minLat = Math.min(minLat, lat);
+                maxLat = Math.max(maxLat, lat);
+                minLon = Math.min(minLon, lon);
+                maxLon = Math.max(maxLon, lon);
+            });
+
+            // 添加边距使区域更明显
+            const latMargin = (maxLat - minLat) * 0.1 + 0.01;
+            const lonMargin = (maxLon - minLon) * 0.1 + 0.01;
+
+            // 创建矩形边界 - Leaflet格式 [lat, lng]
+            const coordinates = [
+                [minLat - latMargin, minLon - lonMargin],
+                [minLat - latMargin, maxLon + lonMargin],
+                [maxLat + latMargin, maxLon + lonMargin],
+                [maxLat + latMargin, minLon - lonMargin],
+                [minLat - latMargin, minLon - lonMargin] // 闭合多边形
+            ];
+
+            return coordinates;
+        }
+
+        // 辅助：计算百分比变化（last为0时返回0）
+        function computePercentChange(current, last) {
+            if (!isFinite(current) || !isFinite(last)) return 0;
+            if (last === 0) return current === 0 ? 0 : 100;
+            return ((current - last) / Math.abs(last)) * 100;
+        }
+
+        // 辅助：应用趋势样式与箭头（containerId 为 e.g. 'salineAreaTrend'，textId 可选）
+        function applyTrend(containerId, textId, isPositive, displayText, isPercent = false) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            // 设置类
+            container.classList.remove('trend-up', 'trend-down');
+            container.classList.add(isPositive ? 'trend-up' : 'trend-down');
+
+            // 设置箭头与文本（保持现有文案结构）
+            const arrow = isPositive ? '<i class="fas fa-arrow-up"></i>' : '<i class="fas fa-arrow-down"></i>';
+            const suffix = isPercent ? '%' : '';
+            if (textId) {
+                const textEl = document.getElementById(textId);
+                if (textEl) textEl.textContent = displayText + suffix;
+            }
+
+            // 更新容器内的图标与提示（尽量不破坏原本的文案结构）
+            // 如果容器中有 icon 位置，直接替换第一个 <i> 的类
+            const iEl = container.querySelector('i');
+            if (iEl) {
+                iEl.className = isPositive ? 'fas fa-arrow-up' : 'fas fa-arrow-down';
+            }
+        }
+
+        // 当后端未提供上月统计时，基于当前统计做确定性估算（避免随机），例如整体降低5%
+        function estimateLastMonthStats(stats) {
+            if (!stats) return null;
+            return {
+                totalPoints: Math.max(0, Math.round(stats.totalPoints * 0.95)),
+                avgSalinity: stats.avgSalinity * 0.95, // 注意：这里保持NDI格式，不转换
+                highSalinityPoints: stats.highSalinityPoints !== undefined ? Math.max(0, Math.round(stats.highSalinityPoints * 0.95)) : undefined,
+                lowSalinityPoints: stats.lowSalinityPoints !== undefined ? Math.max(0, Math.round(stats.lowSalinityPoints * 0.95)) : undefined
+            };
+        }
+
+        // 更新统计数据（支持 current 与 last 两组统计，若 last 缺失则估算）
+        function updateStatistics(stats, lastStats) {
+            if (!stats) return;
+
+            // 若后端未提供 lastStats，则估算
+            if (!lastStats) {
+                lastStats = estimateLastMonthStats(stats);
+            }
+
+            // 当前值
+            const salineAreaCurrent = Math.round(stats.totalPoints * 2.5); // 估算面积（公顷）
+            const salineDegreeCurrentNum = convertNDIToSalinity(stats.avgSalinity) * 100; // 转换NDI为盐度百分比
+            const monitorPointsCurrent = stats.totalPoints;
+
+            // 从 stats 或 realMonitoringData 推断高/低盐点数
+            const highSalinityPointsCurrent = (typeof stats.highSalinityPoints === 'number')
+                ? stats.highSalinityPoints
+                : (realMonitoringData.length ? realMonitoringData.filter(p => p.salinity > 0.6).length : Math.round(stats.totalPoints * 0.2));
+            const lowSalinityPointsCurrent = (typeof stats.lowSalinityPoints === 'number')
+                ? stats.lowSalinityPoints
+                : (realMonitoringData.length ? realMonitoringData.filter(p => p.salinity < 0.3).length : Math.round(stats.totalPoints * 0.1));
+
+            const warningAreasCurrent = Math.ceil(highSalinityPointsCurrent / 5);
+            const improvedAreasCurrent = Math.ceil(lowSalinityPointsCurrent / 5);
+
+            // 上月值（若估算仍为 undefined 则用当前值以避免 NaN）
+            const salineAreaLast = lastStats && typeof lastStats.totalPoints === 'number'
+                ? Math.round(lastStats.totalPoints * 2.5) : salineAreaCurrent;
+            const salineDegreeLastNum = lastStats && typeof lastStats.avgSalinity === 'number'
+                ? convertNDIToSalinity(lastStats.avgSalinity) * 100 : salineDegreeCurrentNum; // 转换NDI为盐度百分比
+            const monitorPointsLast = lastStats && typeof lastStats.totalPoints === 'number'
+                ? lastStats.totalPoints : monitorPointsCurrent;
+            const highSalinityPointsLast = lastStats && typeof lastStats.highSalinityPoints === 'number'
+                ? lastStats.highSalinityPoints : Math.max(0, Math.round(highSalinityPointsCurrent * 0.95));
+            const lowSalinityPointsLast = lastStats && typeof lastStats.lowSalinityPoints === 'number'
+                ? lastStats.lowSalinityPoints : Math.max(0, Math.round(lowSalinityPointsCurrent * 0.95));
+
+            const warningAreasLast = Math.ceil(highSalinityPointsLast / 5);
+            const improvedAreasLast = Math.ceil(lowSalinityPointsLast / 5);
+
+            // 更新页面显示的“当前”数值
+            const salineAreaEl = document.getElementById('salineArea');
+            if (salineAreaEl) salineAreaEl.textContent = salineAreaCurrent;
+            const salineDegreeEl = document.getElementById('salineDegree');
+            if (salineDegreeEl) salineDegreeEl.textContent = salineDegreeCurrentNum.toFixed(2);
+            const monitorPointsEl = document.getElementById('monitorPoints');
+            if (monitorPointsEl) monitorPointsEl.textContent = monitorPointsCurrent;
+            const warningAreasEl = document.getElementById('warningAreas');
+            if (warningAreasEl) warningAreasEl.textContent = warningAreasCurrent;
+            const improvedAreasEl = document.getElementById('improvedAreas');
+            if (improvedAreasEl) improvedAreasEl.textContent = improvedAreasCurrent;
+
+            // 计算变化并更���趋势显示
+            // 盐碱地面积：显示相对百分比变化
+            const salineAreaChangePct = computePercentChange(salineAreaCurrent, salineAreaLast);
+            applyTrend('salineAreaTrend', 'salineAreaChange', salineAreaChangePct >= 0, Math.abs(salineAreaChangePct).toFixed(1), true);
+
+            // 盐碱化程度：百分比变化
+            const salineDegreeChangePct = computePercentChange(salineDegreeCurrentNum, salineDegreeLastNum);
+            applyTrend('salineDegreeTrend', 'salineDegreeChange', salineDegreeChangePct >= 0, Math.abs(salineDegreeChangePct).toFixed(2), true);
+
+            // 监测点位：绝对新增/减少（显示个数）
+            const monitorPointsDiff = monitorPointsCurrent - monitorPointsLast;
+            applyTrend('monitorPointsTrend', 'monitorPointsChange', monitorPointsDiff >= 0, Math.abs(monitorPointsDiff).toString(), false);
+
+            // 预警区域：绝对变化（个）
+            const warningAreasDiff = warningAreasCurrent - warningAreasLast;
+            applyTrend('warningAreasTrend', 'warningAreasChange', warningAreasDiff <= 0 ? false : true, Math.abs(warningAreasDiff).toString(), false);
+            // 注意原文 “减少” 文案在 HTML 中已写为 减少<span id="warningAreasChange">--</span>个
+            // applyTrend 只更新箭头/样式与数字，文案前缀保留原样
+
+            // 改善区域：绝对变化（个）
+            const improvedAreasDiff = improvedAreasCurrent - improvedAreasLast;
+            applyTrend('improvedAreasTrend', 'improvedAreasChange', improvedAreasDiff >= 0, Math.abs(improvedAreasDiff).toString(), false);
+
+            // 更新数据更新时间
+            const updateTimeEl = document.getElementById('updateTime');
+            if (updateTimeEl) {
+                updateTimeEl.textContent = new Date().toLocaleString('zh-CN');
+            }
+
+            // 更新TOP5列表
+            updateTop5List();
+        }
+
+        // 更新TOP5列表
+        function updateTop5List() {
+            if (!realMonitoringData || realMonitoringData.length === 0) {
+                console.log('暂无监测数据，无法更新TOP5列表');
+                return;
+            }
+
+            // 按区域分组并计算平均盐度
+            const regionStats = {};
+            realMonitoringData.forEach(point => {
+                const regionName = point.region || '未知区域';
+                if (!regionStats[regionName]) {
+                    regionStats[regionName] = {
+                        name: regionName,
+                        salinityValues: [],
+                        pointCount: 0
+                    };
+                }
+                regionStats[regionName].salinityValues.push(point.salinity);
+                regionStats[regionName].pointCount++;
+            });
+
+            // 计算每个区域的平均盐度
+            const regionAverages = Object.values(regionStats).map(region => ({
+                name: region.name,
+                avgSalinity: region.salinityValues.reduce((sum, val) => sum + val, 0) / region.salinityValues.length,
+                pointCount: region.pointCount
+            }));
+
+            // 按平均盐度从高到低排序，取前5个
+            const sortedRegions = regionAverages
+                .sort((a, b) => b.avgSalinity - a.avgSalinity)
+                .slice(0, 5);
+
+            const top5ListEl = document.getElementById('top5List');
+            if (!top5ListEl) return;
+
+            top5ListEl.innerHTML = '';
+
+            sortedRegions.forEach((region, index) => {
+                const li = document.createElement('li');
+
+                // 确定预警等级
+                let warningClass = 'warning-low';
+                let warningText = '轻度';
+                if (region.avgSalinity > 0.6) {
+                    warningClass = 'warning-high';
+                    warningText = '严重';
+                } else if (region.avgSalinity > 0.4) {
+                    warningClass = 'warning-medium';
+                    warningText = '中度';
+                }
+
+                li.innerHTML = `
+                    <span>${index + 1}</span>
+                    <span>${region.name}</span>
+                    <span class="warning-indicator ${warningClass}">${warningText}</span>
+                    <span>${(region.avgSalinity * 100).toFixed(1)}%</span>
+                `;
+
+                top5ListEl.appendChild(li);
+            });
+
+            console.log(`✅ 已更新TOP5列表，显示盐碱化程度最高的5个区域（共${regionAverages.length}个区域）`);
+        }
+
+        // 显示通知
+        function showNotification(message, type = 'info') {
+            // 创建通知元素
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+
+            // 添加到页面
+            document.body.appendChild(notification);
+
+            // 3秒后自动移除
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 3000);
+        }
+
+        // AI悬浮窗控制
+        const aiFloatBtn = document.getElementById('aiFloatBtn');
+        const aiModal = document.getElementById('aiModal');
+        const aiFrame = document.getElementById('aiFrame');
+
+        if (aiFloatBtn) {
+            aiFloatBtn.addEventListener('click', () => {
+                aiModal.style.display = 'flex';
+            });
+        }
+
+        if (aiModal) {
+            aiModal.addEventListener('click', (e) => {
+                if (e.target === aiModal) {
+                    aiModal.style.display = 'none';
+                }
+            });
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            getTime();
+            setInterval(getTime, 1000);
+            initCharts(); // 初始化原有图表
+            initMapModule(); // 初始化Leaflet地图
+
+            // 预加载预测数据
+            loadPredictionsData().then(() => {
+                console.log('✅ 预测数据预加载完成');
+            });
+
+            // 初始加载数据
+            loadAllData();
+
+            // 绑定刷新按钮事件
+            document.getElementById('refreshDataBtn').addEventListener('click', loadAllData);
+
+            // 绑定显示监测点按钮事件
+            document.getElementById('showSalineBtn').addEventListener('click', async () => {
+                if (markerLayer) {
+                    clearMarkers(markerLayer);
+                    markerLayer = null;
+                } else {
+                    if (realMonitoringData.length === 0) {
+                        await fetchMonitoringData();
+                    }
+                    markerLayer = addMarkers(map, realMonitoringData, {
+                        dataType: 'salinity',
+                        markerSize: 8,
+                        cluster: true, // 开启点位聚合
+                        onPointClick: (point) => {
+                            console.log('选中监测点:', point);
+                            // 可在此处显示点位详情弹窗
+                        }
+                    });
+                }
+            });
+
+            // 绑定显示盐碱地块按钮事件
+            document.getElementById('showAreaBtn').addEventListener('click', async () => {
+                if (areaLayer) {
+                    clearMarkers(areaLayer);
+                    areaLayer = null;
+                    showNotification('已隐藏盐碱地块', 'info');
+                } else {
+                    if (realSalineAreas.length === 0) {
+                        await fetchSalineAlertData();
+                    }
+
+                    if (realSalineAreas.length > 0) {
+                        console.log('显示盐碱地块数据:', realSalineAreas);
+                        areaLayer = addSalineAreas(map, realSalineAreas);
+                        showNotification(`已显示 ${realSalineAreas.length} 个盐碱地块`, 'success');
+                    } else {
+                        // 如果没有数据，显示一个测试多边形
+                        const testAreas = [{
+                            name: '测试盐碱区域',
+                            level: 0.6,
+                            area: 100,
+                            coordinates: [
+                                [38.45, 117.30],
+                                [38.45, 117.35],
+                                [38.50, 117.35],
+                                [38.50, 117.30],
+                                [38.45, 117.30]
+                            ]
+                        }];
+                        console.log('显示测试盐碱地块:', testAreas);
+                        areaLayer = addSalineAreas(map, testAreas);
+                        showNotification('显示测试盐碱地块', 'info');
+                    }
+                }
+            });
+
+
+            // 定期刷新数据（每10分钟）
+            // 注释掉自动刷新，避免页面意外刷新
+            // setInterval(loadAllData, 10 * 60 * 1000);
+
+            // 初始化时间预警模块
+            initTimeWarningModule();
+        });
+
+        // 加载所有数据
+        async function loadAllData() {
+            await Promise.all([
+                fetchMonitoringData(),
+                fetchSalineAlertData()
+            ]);
+        }
+
+        // 初始化时间预警模块
+        function initTimeWarningModule() {
+            // 设置默认月份范围（最近2年）
+            const endDate = new Date();
+            const startDate = new Date();
+            startDate.setFullYear(endDate.getFullYear() - 2);
+
+            document.getElementById('startMonth').value = formatDateForMonthInput(startDate);
+            document.getElementById('endMonth').value = formatDateForMonthInput(endDate);
+
+            // 绑定分析按钮事件
+            document.getElementById('analyzeBtn').addEventListener('click', analyzeTimeWarningData);
+
+            // 初始化NDVI时间序列图表
+            initNDVIChart();
+        }
+
+        // 格式化日期为输入框可用格式
+        function formatDateForInput(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // 格式化月份为输入框可用格式
+        function formatDateForMonthInput(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            return `${year}-${month}`;
+        }
+
+        // 初始化NDVI时间序列图表
+        function initNDVIChart() {
+            const chartDom = document.getElementById('ndviTimeChart');
+            if (!chartDom) return;
+
+            const ndviChart = echarts.init(chartDom);
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: function(params) {
+                        let result = params[0].name + '<br/>';
+                        params.forEach(param => {
+                            result += `${param.seriesName}: ${param.value[1]}<br/>`;
+                        });
+                        return result;
+                    }
+                },
+                legend: {
+                    data: ['NDVI值', '盐分值'],
+                    textStyle: { color: '#b3e2f2' },
+                    top: 10
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '15%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'time',
+                    axisLine: { lineStyle: { color: '#b3e2f2' } },
+                    splitLine: { lineStyle: { color: 'rgba(179, 226, 242, 0.2)' } }
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: 'NDVI值',
+                        min: 0,
+                        max: 1,
+                        position: 'left',
+                        axisLine: { lineStyle: { color: '#b3e2f2' } },
+                        splitLine: { lineStyle: { color: 'rgba(179, 226, 242, 0.2)' } }
+                    },
+                    {
+                        type: 'value',
+                        name: '盐分值',
+                        min: 0,
+                        max: 1,
+                        position: 'right',
+                        axisLine: { lineStyle: { color: '#b3e2f2' } },
+                        splitLine: { show: false }
+                    }
+                ],
+                series: [
+                    {
+                        name: 'NDVI值',
+                        type: 'line',
+                        yAxisIndex: 0,
+                        data: [],
+                        smooth: true,
+                        lineStyle: { width: 2, color: '#5ab1ef' },
+                        itemStyle: { color: '#5ab1ef' },
+                        markPoint: {
+                            data: []
+                        }
+                    },
+                    {
+                        name: '盐分值',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: [],
+                        smooth: true,
+                        lineStyle: { width: 2, color: '#e92b77' },
+                        itemStyle: { color: '#e92b77' }
+                    }
+                ]
+            };
+
+            ndviChart.setOption(option);
+
+            // 响应窗口大小变化
+            window.addEventListener('resize', function() {
+                ndviChart.resize();
+            });
+
+            // 保存图表实例以便后续更新
+            window.ndviTimeChart = ndviChart;
+        }
+
+        // 缓存机制
+        const timeWarningCache = new Map();
+
+        // 分析时间预警数据
+        async function analyzeTimeWarningData() {
+            const startMonth = document.getElementById('startMonth').value;
+            const endMonth = document.getElementById('endMonth').value;
+
+            if (!startMonth || !endMonth) {
+                showNotification('请选择月份范围', 'error');
+                return;
+            }
+
+            if (new Date(startMonth + '-01') > new Date(endMonth + '-01')) {
+                showNotification('开始月份不能晚于结束月份', 'error');
+                return;
+            }
+
+            // 检查缓存
+            const cacheKey = `${startMonth}_${endMonth}`;
+            if (timeWarningCache.has(cacheKey)) {
+                const cachedData = timeWarningCache.get(cacheKey);
+                updateNDVIChart(cachedData.timeSeriesData);
+                updateWarningPeriodsTable(cachedData.warningPeriods);
+                showNotification(`使用缓存数据，发现 ${cachedData.warningPeriods.length} 个预警时段`, 'info');
+                return;
+            }
+
+            try {
+                showNotification('正在分析时间预警数据...', 'info');
+
+                // 直接从前端加载 data.csv
+                const data = await loadPredictionsData();
+                
+                if (!data || data.length === 0) {
+                    throw new Error('未能加载预测数据');
+                }
+
+                // 处理数据
+                const processedData = processData(data, startMonth, endMonth);
+
+                // 更新NDVI时间序列图表
+                updateNDVIChart(processedData.timeSeriesData);
+
+                // 更新预警时段表格
+                updateWarningPeriodsTable(processedData.warningPeriods);
+
+                // 更新统计信息显示
+                updateTimeWarningStats(processedData.statistics);
+
+                // 添加到缓存
+                timeWarningCache.set(cacheKey, {
+                    timeSeriesData: processedData.timeSeriesData,
+                    warningPeriods: processedData.warningPeriods,
+                    statistics: processedData.statistics
+                });
+
+                showNotification(`分析完成，发现 ${processedData.warningPeriods.length} 个预警时段`, 'success');
+            } catch (error) {
+                console.error('分析时间预警数据出错:', error);
+                showNotification('分析时间预警数据出错: ' + error.message, 'error');
+            }
+        }
+
+        // 解析CSV文件（简化版，用于兼容性）
+        function parseCSV(csvText) {
+            const lines = csvText.split('\n').filter(line => line.trim() !== '');
+            if (lines.length === 0) return [];
+            
+            const headers = lines[0].split(',').map(header => header.trim());
+            const data = [];
+            
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',').map(value => value.trim());
+                if (values.length === headers.length) {
+                    const row = {};
+                    headers.forEach((header, index) => {
+                        row[header] = values[index];
+                    });
+                    data.push(row);
+                }
+            }
+            
+            return data;
+        }
+
+        // 处理数据
+        function processData(data, startDate, endDate) {
+            // 如果数据已经是处理过的格式（来自loadPredictionsData）
+            if (data.length > 0 && data[0].region) {
+                // 筛选指定日期范围的数据
+                const filteredData = data.filter(row => {
+                    const rowDate = new Date(row.month + '-01');
+                    return rowDate >= new Date(startDate + '-01') && rowDate <= new Date(endDate + '-01');
+                });
+
+                // 按区域分组
+                const regionGroups = {};
+                filteredData.forEach(row => {
+                    if (!regionGroups[row.region]) {
+                        regionGroups[row.region] = [];
+                    }
+                    regionGroups[row.region].push(row);
+                });
+
+                // 按日期排序
+                Object.keys(regionGroups).forEach(region => {
+                    regionGroups[region].sort((a, b) => new Date(a.month) - new Date(b.month));
+                });
+
+                // 识别预警时段
+                const warningPeriods = [];
+                Object.keys(regionGroups).forEach(region => {
+                    const regionData = regionGroups[region];
+                    for (let i = 1; i < regionData.length; i++) {
+                        const prev = regionData[i-1];
+                        const curr = regionData[i];
+                        const ndviChange = prev.ndvi - curr.ndvi;
+
+                        if (curr.ndvi < 0.06 && ndviChange > 0.05 && curr.salinity > -0.1) {
+                            // 确定预警级别
+                            let severity = 0.5;
+                            const salinityConverted = convertNDIToSalinity(curr.salinity);
+                            if (salinityConverted > 0.8) {
+                                severity = 0.8;
+                            } else if (salinityConverted > 0.7) {
+                                severity = 0.6;
+                            }
+
+                            warningPeriods.push({
+                                date: curr.month,
+                                pointName: region,
+                                region: region,
+                                ndviChange: ndviChange,
+                                ndvi: curr.ndvi,
+                                salinity: salinityConverted,
+                                precipitation: curr.precipitation,
+                                severity: severity
+                            });
+                        }
+                    }
+                });
+
+                // 计算统计信息
+                const statistics = {
+                    totalRegions: Object.keys(regionGroups).length,
+                    totalRecords: filteredData.length,
+                    warningCount: warningPeriods.length,
+                    dateRange: {
+                        start: startDate,
+                        end: endDate
+                    },
+                    avgNDVI: filteredData.reduce((sum, row) => sum + row.ndvi, 0) / filteredData.length,
+                    avgSalinity: filteredData.reduce((sum, row) => sum + convertNDIToSalinity(row.salinity), 0) / filteredData.length,
+                    avgPrecipitation: filteredData.reduce((sum, row) => sum + row.precipitation, 0) / filteredData.length
+                };
+
+                return {
+                    timeSeriesData: regionGroups,
+                    warningPeriods: warningPeriods,
+                    statistics: statistics
+                };
+            }
+
+            // 兼容旧格式（直接解析CSV的情况）
+            const processedData = data.map(row => ({
+                region: row['区域'] || row.region,
+                date: row['月份'] || row.month,
+                ndvi: parseFloat(row['NDVI均值'] || row.ndvi),
+                salinity: parseFloat(row['盐度均值'] || row.salinity),
+                precipitation: parseFloat(row['降水均值(mm)'] || row.precipitation)
+            }));
+
+            // 筛选日期范围内的数据
+            const filteredData = processedData.filter(row => {
+                const rowDate = new Date(row.date + '-01');
+                return rowDate >= new Date(startDate) && rowDate <= new Date(endDate);
+            });
+
+            // 按区域分组
+            const regionGroups = {};
+            filteredData.forEach(row => {
+                if (!regionGroups[row.region]) {
+                    regionGroups[row.region] = [];
+                }
+                regionGroups[row.region].push(row);
+            });
+
+            // 按日期排序
+            Object.keys(regionGroups).forEach(region => {
+                regionGroups[region].sort((a, b) => new Date(a.date + '-01') - new Date(b.date + '-01'));
+            });
+
+            // 识别预警时段
+            const warningPeriods = [];
+            Object.keys(regionGroups).forEach(region => {
+                const regionData = regionGroups[region];
+                for (let i = 1; i < regionData.length; i++) {
+                    const prev = regionData[i-1];
+                    const curr = regionData[i];
+                    const ndviChange = prev.ndvi - curr.ndvi;
+
+                    if (curr.ndvi < 0.06 && ndviChange > 0.05 && curr.salinity > -0.1) {
+                        // 确定预警级别
+                        let severity = 0.5;
+                        if (curr.salinity > 0.8) {
+                            severity = 0.8;
+                        } else if (curr.salinity > 0.7) {
+                            severity = 0.6;
+                        }
+
+                        warningPeriods.push({
+                            date: curr.date,
+                            pointName: region,
+                            region: region,
+                            ndviChange: ndviChange,
+                            ndvi: curr.ndvi,
+                            salinity: curr.salinity,
+                            precipitation: curr.precipitation,
+                            severity: severity
+                        });
+                    }
+                }
+            });
+
+            // 计算统计信息
+            const statistics = {
+                totalRegions: Object.keys(regionGroups).length,
+                totalRecords: filteredData.length,
+                warningCount: warningPeriods.length,
+                dateRange: {
+                    start: startDate,
+                    end: endDate
+                },
+                avgNDVI: filteredData.reduce((sum, row) => sum + row.ndvi, 0) / filteredData.length,
+                avgSalinity: filteredData.reduce((sum, row) => sum + row.salinity, 0) / filteredData.length,
+                avgPrecipitation: filteredData.reduce((sum, row) => sum + row.precipitation, 0) / filteredData.length
+            };
+
+            return {
+                timeSeriesData: regionGroups,
+                warningPeriods: warningPeriods,
+                statistics: statistics
+            };
+        }
+
+        // 更新NDVI时间序列图表
+        function updateNDVIChart(timeSeriesData) {
+            if (!window.ndviTimeChart || !timeSeriesData) return;
+
+            // 处理新的数据结构（按区域分组）
+            let allData = [];
+            let changePoints = [];
+
+            // 如果是对象格式（按区域分组），合并所有数据
+            if (typeof timeSeriesData === 'object' && !Array.isArray(timeSeriesData)) {
+                Object.values(timeSeriesData).forEach(regionData => {
+                    allData = allData.concat(regionData);
+                });
+            } else if (Array.isArray(timeSeriesData)) {
+                allData = timeSeriesData;
+            }
+
+            // 按日期排序（日期格式为YYYY-MM）
+            allData.sort((a, b) => {
+                // 确保日期格式正确
+                const dateA = typeof a.date === 'string' ? a.date : a.date.toISOString().substring(0, 7);
+                const dateB = typeof b.date === 'string' ? b.date : b.date.toISOString().substring(0, 7);
+                return new Date(dateA + '-01') - new Date(dateB + '-01');
+            });
+
+            // 处理数据为ECharts可用格式
+            const ndviData = allData.map(item => {
+                const date = typeof item.date === 'string' ? item.date : item.date.toISOString().substring(0, 7);
+                return [date, item.ndvi];
+            });
+            const salinityData = allData.map(item => {
+                const date = typeof item.date === 'string' ? item.date : item.date.toISOString().substring(0, 7);
+                return [date, Math.abs(item.salinity)]; // 取绝对值
+            });
+
+            // 识别突变点
+            for (let i = 1; i < allData.length; i++) {
+                const prev = allData[i-1];
+                const curr = allData[i];
+                const ndviChange = prev.ndvi - curr.ndvi;
+
+                if (curr.ndvi < 0.06 && ndviChange > 0.05 && curr.salinity > -0.1) {
+                    const date = typeof curr.date === 'string' ? curr.date : curr.date.toISOString().substring(0, 7);
+                    changePoints.push({
+                        coord: [date, curr.ndvi],
+                        name: '盐碱预警点',
+                        itemStyle: { color: '#ff3333' }
+                    });
+                }
+            }
+
+            // 更新图表数据
+            window.ndviTimeChart.setOption({
+                series: [
+                    {
+                        data: ndviData,
+                        markPoint: {
+                            data: changePoints
+                        }
+                    },
+                    {
+                        data: salinityData
+                    }
+                ]
+            });
+        }
+
+        // 更新预警时段表格
+        function updateWarningPeriodsTable(warningPeriods) {
+            const tableBody = document.getElementById('warningPeriodsTable');
+            if (!tableBody) return;
+
+            if (!warningPeriods || warningPeriods.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="6" style="padding: 20px; text-align: center; color: #8ca0b3;">暂无预警数据</td></tr>';
+                return;
+            }
+
+            tableBody.innerHTML = '';
+
+            warningPeriods.forEach(period => {
+                const row = document.createElement('tr');
+
+                // 确定预警级别
+                let warningClass = 'warning-low';
+                let warningText = '轻度';
+                if (period.severity > 0.7) {
+                    warningClass = 'warning-high';
+                    warningText = '严重';
+                } else if (period.severity > 0.5) {
+                    warningClass = 'warning-medium';
+                    warningText = '中度';
+                }
+
+                row.innerHTML = `
+                    <td style="padding: 10px; border-bottom: 1px solid rgba(64, 146, 255, 0.1);">${period.date}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid rgba(64, 146, 255, 0.1);">${period.pointName || '未知'}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid rgba(64, 146, 255, 0.1);">${period.region || '未知区域'}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid rgba(64, 146, 255, 0.1);">${period.ndviChange.toFixed(2)}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid rgba(64, 146, 255, 0.1);">${period.salinity.toFixed(2)}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid rgba(64, 146, 255, 0.1);"><span class="warning-indicator ${warningClass}">${warningText}</span></td>
+                `;
+
+                tableBody.appendChild(row);
+            });
+        }
+
+        // 更新时间预警统计信息
+        function updateTimeWarningStats(statistics) {
+            if (!statistics) return;
+
+            // 可以在页面上添加统计信息显示区域
+            console.log('时间预警统计信息:', statistics);
+
+            // 如果有统计信息显示区域，可以在这里更新
+            // 例如显示总监测点数、预警时段数等
+        }
+
+        // 使用 realMonitoringData 更新左侧饼图（轻度/中度/重度）
+        function updateHuaxingPie() {
+            try {
+                const chart = window.huaxingChart || (document.getElementById('huaxing') ? echarts.init(document.getElementById('huaxing')) : null);
+                if (!chart) return;
+
+                if (!realMonitoringData || realMonitoringData.length === 0) {
+                    chart.setOption({
+                        legend: { data: ['无数据'] },
+                        series: [{ data: [{ value: 1, name: '无数据' }], color: ['#888888'] }]
+                    });
+                    return;
+                }
+
+                const counts = { '轻度盐碱化': 0, '中度盐碱化': 0, '重度盐碱化': 0 };
+                realMonitoringData.forEach(p => {
+                    const s = Number(p.salinity);
+                    if (!isFinite(s)) return;
+                    if (s > 0.6) counts['重度盐碱化']++;
+                    else if (s > 0.4) counts['中度盐碱化']++;
+                    else counts['轻度盐碱化']++;
+                });
+
+                const data = [
+                    { name: '轻度盐碱化', value: counts['轻度盐碱化'] },
+                    { name: '中度盐碱化', value: counts['中度盐碱化'] },
+                    { name: '重度盐碱化', value: counts['重度盐碱化'] }
+                ];
+
+                chart.setOption({
+                    legend: { 
+                        data: ['轻度盐碱化', '中度盐碱化', '重度盐碱化'], 
+                        orient: 'horizontal', 
+                        bottom: 10, 
+                        left: 'center',
+                        textStyle: { color: '#b3e2f2', fontSize: 12 } 
+                    },
+                    series: [{ 
+                        name: '盐碱地类型', 
+                        type: 'pie', 
+                        radius: ['40%', '65%'], 
+                        center: ['50%', '45%'],
+                        data: data, 
+                        color: ['#5ab1ef', '#f9cf67', '#e92b77'],
+                        label: { show: false },
+                        emphasis: { 
+                            label: { show: false },
+                            scale: true,
+                            scaleSize: 10
+                        }
+                    }]
+                });
+            } catch (e) {
+                console.error('updateHuaxingPie 失败:', e);
+            }
+        }
+
+        // 新增：更新区域盐碱化趋势图（使用monthly_detailed_data）
+        async function updateRegionTrendChart() {
+            try {
+                const chart = window.zhexianChart;
+                if (!chart) return;
+
+                // 从后端获取月度数据
+                const response = await fetch('http://localhost:5000/api/monthly-data');
+                if (!response.ok) {
+                    throw new Error('无法获取月度数据');
+                }
+                
+                const result = await response.json();
+                if (!result.success || !result.data || result.data.length === 0) {
+                    console.warn('月度数据为空，无法更新趋势图');
+                    return;
+                }
+
+                const monthlyData = result.data;
+
+                // 按区域分组
+                const regionGroups = {};
+                monthlyData.forEach(item => {
+                    const region = item.region || '未知区域';
+                    const month = item.month; // YYYY-MM 格式
+                    
+                    if (!regionGroups[region]) {
+                        regionGroups[region] = {};
+                    }
+                    
+                    if (!regionGroups[region][month]) {
+                        regionGroups[region][month] = {
+                            salinitySum: 0,
+                            count: 0
+                        };
+                    }
+                    
+                    regionGroups[region][month].salinitySum += item.salinity;
+                    regionGroups[region][month].count++;
+                });
+
+                // 计算每个区域每个月的平均盐度（先转换NDI为盐度，再转百分比）
+                const regionMonthlyAvg = {};
+                Object.keys(regionGroups).forEach(region => {
+                    regionMonthlyAvg[region] = {};
+                    Object.keys(regionGroups[region]).forEach(month => {
+                        const data = regionGroups[region][month];
+                        const avgNDI = data.salinitySum / data.count; // 平均NDI值 [-1, 1]
+                        const avgSalinity = convertNDIToSalinity(avgNDI); // 转换为盐度 [0, 1]
+                        regionMonthlyAvg[region][month] = avgSalinity * 100; // 转换为百分比
+                    });
+                });
+
+                // 获取所有月份并排序
+                const allMonths = new Set();
+                monthlyData.forEach(item => allMonths.add(item.month));
+                const sortedMonths = Array.from(allMonths).sort();
+
+                // 计算每个区域的平均盐度（用于排序）
+                const regionAvgSalinity = {};
+                Object.keys(regionMonthlyAvg).forEach(region => {
+                    const values = Object.values(regionMonthlyAvg[region]);
+                    regionAvgSalinity[region] = values.reduce((sum, val) => sum + val, 0) / values.length;
+                });
+
+                // 选择TOP 5区域（盐度最高的）
+                const topRegions = Object.keys(regionAvgSalinity)
+                    .sort((a, b) => regionAvgSalinity[b] - regionAvgSalinity[a])
+                    .slice(0, 5);
+
+                console.log(`✅ 选择TOP5区域进行趋势展示:`, topRegions);
+
+                // 构建ECharts series数据
+                const colors = ['#e92b77', '#f9cf67', '#5ab1ef', '#66ccff', '#66ffcc'];
+                const series = topRegions.map((region, index) => {
+                    const data = sortedMonths.map(month => {
+                        return regionMonthlyAvg[region][month] || 0;
+                    });
+                    
+                    return {
+                        name: region,
+                        type: 'line',
+                        data: data,
+                        smooth: true,
+                        lineStyle: { width: 2 },
+                        itemStyle: { color: colors[index] },
+                        emphasis: {
+                            focus: 'series'
+                        }
+                    };
+                });
+
+                // 更新图表
+                chart.setOption({
+                    legend: {
+                        data: topRegions,
+                        textStyle: { color: '#b3e2f2', fontSize: 12 },
+                        top: 5,
+                        left: 'center',
+                        type: 'scroll',
+                        orient: 'horizontal',
+                        pageIconColor: '#00c6ff',
+                        pageIconInactiveColor: '#666',
+                        pageTextStyle: { color: '#b3e2f2' }
+                    },
+                    xAxis: {
+                        data: sortedMonths,
+                        axisLabel: { color: '#b3e2f2', fontSize: 11 }
+                    },
+                    yAxis: {
+                        nameTextStyle: { color: '#b3e2f2', fontSize: 11 },
+                        axisLabel: { color: '#b3e2f2', fontSize: 11 }
+                    },
+                    grid: { left: '8%', right: '4%', bottom: '8%', top: '25%', containLabel: true },
+                    series: series
+                });
+
+                console.log(`✅ 已更新区域趋势图，显示${topRegions.length}个区域，共${sortedMonths.length}个月的数据`);
+            } catch (error) {
+                console.error('❌ 更新区域趋势图失败:', error);
+            }
+        }
+
+    </script>
+</body>
+</html>

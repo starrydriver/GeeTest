@@ -1,0 +1,95 @@
+# ==================== Python ====================
+# 字节码文件
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 虚拟环境
+venv/
+ENV/
+env/
+.venv
+
+# ==================== 数据库 ====================
+# SQLite数据库文件
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+database/
+
+# ==================== 配置文件 ====================
+# 环境变量配置
+*.env
+mykey.env
+.env.local
+
+# VSCode配置
+.vscode/
+
+# ==================== 数据文件 ====================
+# CSV数据文件（按月生成的）
+monthly_data*.csv
+monthly_data_*.csv
+
+# ==================== 压缩文件 ====================
+# 压缩包
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# ==================== 备份文件 ====================
+# 备份文件夹
+backup/
+backups/
+备份/
+bak/
+*.bak
+*.backup
+*_backup/
+*_bak/
+
+# ==================== 临时文件 ====================
+# 系统临时文件
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Windows系统文件
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# macOS系统文件
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ==================== IDE配置 ====================
+# PyCharm
+.idea/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# ==================== 其他 ====================
+# Node modules（如果有前端构建）
+node_modules/
+
+# 测试覆盖率报告
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# 构建输出
+dist/
+build/
+*.egg-info/
