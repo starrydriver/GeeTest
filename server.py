@@ -58,7 +58,7 @@ time_warning_cache = {
     'params': None
 }
 
-# 新增：区域数据缓存（整合自server2.py）
+# 新增：区域数据缓存
 regions_cache = None
 
 # GEE初始化状态

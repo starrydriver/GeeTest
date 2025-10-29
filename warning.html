@@ -27,12 +27,16 @@
             background: linear-gradient(135deg, #0c274b 0%, #1a3b5a 100%);
             color: #fff;
             overflow-x: hidden;
+            display: flex;
+            justify-content: center;
         }
 
         .content-body {
-            padding: 20px;
-            max-width: 1920px;
-            margin: 0 auto;
+            padding: 20px 10px;
+            max-width: 100%;
+            width: 100%;
+            transform: scale(1);
+            transform-origin: top center;
         }
 
         .header {
@@ -98,10 +102,12 @@
 
         .content-con {
             display: grid;
-            grid-template-columns: 1fr 2fr 1fr;
+            grid-template-columns: 1.2fr 2.2fr 1fr;
+            grid-auto-rows: 1fr; /* 保证每一列等高 */
             gap: 20px;
             width: 100%;
             max-width: 100%;
+            height: auto;
         }
 
         .public-bg {
@@ -110,10 +116,11 @@
             padding: 20px;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
             border: 1px solid rgba(64, 146, 255, 0.15);
-            height: 100%;
+            height: auto; /* 改为auto以适应内容高度 */
+            min-height: 200px; /* 设置最小高度 */
             transition: all 0.3s ease;
             position: relative;
-            overflow: hidden;
+            overflow: visible !important;
         }
 
         .public-bg:hover {
@@ -149,10 +156,14 @@
             color: #00c6ff;
         }
 
-        .left-body, .right-body {
+        .left-body, .center-body, .right-body {
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            justify-content: space-between; /* 顶部和底部拉开，底部对齐 */
+            gap: 20px; /* 减小垂直间距 */
+            min-height: auto; /* 由内容决定高度 */
+            max-height: none !important;
+            overflow: visible !important;
         }
 
         .center-body {
@@ -161,7 +172,8 @@
         }
 
         .map {
-            height: 750px;
+            height: 100%; /* 由列高度决定，保证底部对齐 */
+            min-height: 300px; /* 在窄屏或高度不足时保证最小可视高度 */
             border-radius: 10px;
             overflow: hidden;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
@@ -256,16 +268,15 @@
 
         .data-card {
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: row;
             gap: 10px;
             margin-top: 15px;
             width: 100%;
         }
 
         .data-item {
-            flex: 1 1 calc(33.333% - 10px);
-            min-width: 100px;
-            max-width: none;
+            flex: 1;
+            min-width: 0;
             background: rgba(10, 25, 47, 0.6);
             padding: 15px;
             border-radius: 8px;
@@ -656,6 +667,58 @@
                 padding: 2px 5px;
             }
         }
+
+        /* AI悬浮窗样式 - 和 index.html 保持一致 */
+        #aiFloatBtn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4f46e5, #06b6d4);
+            color: white;
+            border: none;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4);
+            cursor: pointer;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: all 0.3s ease;
+        }
+
+        #aiFloatBtn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(79, 70, 229, 0.6);
+        }
+
+        #aiModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #aiModal > div {
+            width: 90%;
+            max-width: 860px;
+            height: 80vh;
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 6px 20px rgba(16, 24, 40, 0.08);
+        }
+
+        #aiModal iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
     </style>
 </head>
 <body>
@@ -678,7 +741,8 @@
 
         <div class="content">
             <div class="content-con">
-                <div class="left-body">
+                  <div class="left-body">
+                      <!-- 原有内容 -->
                     <div class="left-top public-bg">
                         <div class="public-title">
                             <i class="fas fa-tachometer-alt"></i>
@@ -687,6 +751,7 @@
                                 (近30天数据: -- 至 --)
                             </span>
                         </div>
+                        
                         <div class="top-body">
                             <div class="top-left">
                                 <div class="top-left-title">
@@ -744,19 +809,41 @@
                                 </div>
                             </div>
                         </div>
-                        <div style="margin-top: 15px; margin-bottom: 5px; padding: 12px; background: rgba(0, 198, 255, 0.1); border-radius: 6px; border-left: 3px solid #00c6ff;">
-                            <div style="font-size: 12px; color: #b3e2f2; margin-bottom: 8px; font-weight: bold;">
+                        <!-- 数据说明部分 - 独立成行显示在三个数据块下方 -->
+                        <div class="data-info-section" style="width: 100%; padding: 15px; background: rgba(0, 198, 255, 0.1); border-radius: 8px; border-left: 3px solid #00c6ff; margin-top: 15px; box-sizing: border-box;">
+                            <div style="font-size: 14px; color: #b3e2f2; margin-bottom: 10px; font-weight: bold;">
                                 <i class="fas fa-info-circle"></i> 数据说明
                             </div>
-                            <div style="font-size: 11px; color: #8ca0b3; line-height: 1.8; word-wrap: break-word; word-break: break-all;">
+                            <div style="font-size: 12px; color: #8ca0b3; line-height: 1.6;">
                                 • 数据时效：近30天监测数据平均值<br>
                                 • 时间范围：<span id="dataRangeDetail" style="color: #ffcc00;">--</span><br>
-                                • 对比基准：与前30天（第31-60天）<br>&nbsp;&nbsp;平均值对比<br>
-                                • 监测范围：黄骅市全市18个乡镇所有<br>&nbsp;&nbsp;监测点<br>
+                                • 对比基准：与前30天（第31-60天）平均值对比<br>
+                                • 监测范围：黄骅市全市18个乡镇所有监测点<br>
                                 • 面积计算：监测点数×2.5公顷（估算值）
                             </div>
                         </div>
                     </div>
+                    
+                    <style>
+                        /* 确保数据说明部分完全可见的CSS */
+                        .data-info-section {
+                            position: relative !important;
+                            z-index: 1000 !important;
+                            clear: both !important;
+                            float: none !important;
+                            display: block !important;
+                            max-height: none !important;
+                            overflow: visible !important;
+                            box-shadow: 0 2px 8px rgba(0, 198, 255, 0.1);
+                            margin-top: 0;
+                        }
+                        .data-info-section > div {
+                            position: relative !important;
+                            z-index: 1001 !important;
+                            max-height: none !important;
+                            overflow: visible !important;
+                        }
+                    </style>
                     <div class="left-con public-bg">
                         <div class="public-title">
                             <i class="fas fa-chart-pie"></i>
@@ -793,53 +880,35 @@
                     <div class="right-top public-bg">
                         <div class="public-title">
                             <i class="fas fa-list-ol"></i>
-                            盐碱地严重程度TOP5
+                            盐碱地严重程度排行
                         </div>
-                        <div class="title-nav">
+                        <div class="title-nav" style="height:auto; max-height:none; overflow: visible;">
                             <div class="top5-ul">
                                 <ul id="top5List">
-                                    <li>
-                                        <span>1</span>
-                                        <span>南排河镇</span>
-                                        <span class="warning-indicator warning-high">严重</span>
-                                        <span>45.6%</span>
-                                    </li>
-                                    <li>
-                                        <span>2</span>
-                                        <span>吕桥镇</span>
-                                        <span class="warning-indicator warning-high">严重</span>
-                                        <span>42.3%</span>
-                                    </li>
-                                    <li>
-                                        <span>3</span>
-                                        <span>齐家务乡</span>
-                                        <span class="warning-indicator warning-medium">中度</span>
-                                        <span>38.7%</span>
-                                    </li>
-                                    <li>
-                                        <span>4</span>
-                                        <span>官庄乡</span>
-                                        <span class="warning-indicator warning-medium">中度</span>
-                                        <span>35.2%</span>
-                                    </li>
-                                    <li>
-                                        <span>5</span>
-                                        <span>黄骅镇</span>
-                                        <span class="warning-indicator warning-low">轻度</span>
-                                        <span>28.9%</span>
-                                    </li>
+                                    <!-- 列表由 updateTop5List 动态渲染为全部地区排行 -->
                                 </ul>
+                            </div>
+                            <!-- 分页控件 -->
+                            <div style="display: flex; justify-content: center; align-items: center; margin-top: 15px; gap: 10px;">
+                                <button id="prevPageBtn" style="background: #0072ff; border: none; color: white; padding: 5px 15px; border-radius: 4px; cursor: pointer;">
+                                    <i class="fas fa-chevron-left"></i> 上一页
+                                </button>
+                                <span id="pageInfo" style="color: #b3e2f2; font-size: 14px;">第 1 页 / 共 1 页</span>
+                                <button id="nextPageBtn" style="background: #0072ff; border: none; color: white; padding: 5px 15px; border-radius: 4px; cursor: pointer;">
+                                    下一页 <i class="fas fa-chevron-right"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
-                    <div class="right-con public-bg">
+                    
+                    <!-- 主要地区盐碱化变化趋势移到排行榜下方 -->
+                    <div class="public-bg" style="margin-top: 2px; padding: 20px;">
                         <div class="public-title">
                             <i class="fas fa-chart-line"></i>
                             主要地区盐碱化变化趋势
                         </div>
-                        <div class="title-nav" id="zhexian"></div>
+                        <div class="title-nav" id="zhexian" style="height: 300px;"></div>
                     </div>
-
                 </div>
             </div>
         </div>
@@ -889,28 +958,20 @@
             </div>
         </div>
 
-        <div class="footer">
-            黄骅盐碱地预警系统 &copy; 2023 | 数据更新时间: <span id="updateTime">--</span>
-        </div>
-    </div>
+    </div> <!-- content-body 结束 -->
 
-    <!-- AI助手悬浮按钮 -->
-    <button id="aiFloatBtn" style="position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #4f46e5, #06b6d4); color: white; border: none; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4); cursor: pointer; z-index: 1000; display: flex; align-items: center; justify-content: center; font-size: 24px; transition: all 0.3s ease;">
+    <!-- AI悬浮窗 -->
+    <button id="aiFloatBtn" title="AI助手">
         <i class="fas fa-robot"></i>
     </button>
 
-    <!-- AI对话模态框 -->
-    <div id="aiModal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 9999; align-items: center; justify-content: center;">
-        <div style="width: 90%; max-width: 860px; height: 80vh; background: white; border-radius: 14px; overflow: hidden; box-shadow: 0 6px 20px rgba(16,24,40,0.08);">
-            <iframe id="aiFrame" src="./myai.html" style="width: 100%; height: 100%; border: none;"></iframe>
+    <!-- AI模态框 -->
+    <div id="aiModal">
+        <div>
+            <iframe id="aiFrame" src="./myai.html"></iframe>
         </div>
     </div>
 
-    <!-- 导入map.js模块（注意路径需根据实际存放位置调整） -->
-    <script>
-        // 设置应用版本号
-        window.APP_VERSION = '1.0.0';
-    </script>
     <script type="module">
         import { initMap, addRegions, addMarkers, addSalineAreas, clearMarkers } from './warning_map.js';
 
@@ -1480,7 +1541,12 @@
             updateTop5List();
         }
 
-        // 更新TOP5列表
+        // 分页相关变量
+        let allRegions = [];
+        let currentPage = 1;
+        const itemsPerPage = 8;
+
+        // 更新TOP5列表（改为分页显示）
         function updateTop5List() {
             if (!realMonitoringData || realMonitoringData.length === 0) {
                 console.log('暂无监测数据，无法更新TOP5列表');
@@ -1509,18 +1575,31 @@
                 pointCount: region.pointCount
             }));
 
-            // 按平均盐度从高到低排序，取前5个
-            const sortedRegions = regionAverages
-                .sort((a, b) => b.avgSalinity - a.avgSalinity)
-                .slice(0, 5);
+            // 按平均盐度从高到低排序，保留全部区域
+            allRegions = regionAverages.sort((a, b) => b.avgSalinity - a.avgSalinity);
 
+            // 重置到第一页
+            currentPage = 1;
+            renderPage();
+
+            console.log(`✅ 已更新排行列表，共${allRegions.length}个区域`);
+        }
+
+        // 渲染当前页
+        function renderPage() {
             const top5ListEl = document.getElementById('top5List');
             if (!top5ListEl) return;
 
+            const totalPages = Math.ceil(allRegions.length / itemsPerPage);
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, allRegions.length);
+            const currentPageData = allRegions.slice(startIndex, endIndex);
+
             top5ListEl.innerHTML = '';
 
-            sortedRegions.forEach((region, index) => {
+            currentPageData.forEach((region, index) => {
                 const li = document.createElement('li');
+                const globalIndex = startIndex + index;
 
                 // 确定预警等级
                 let warningClass = 'warning-low';
@@ -1534,7 +1613,7 @@
                 }
 
                 li.innerHTML = `
-                    <span>${index + 1}</span>
+                    <span>${globalIndex + 1}</span>
                     <span>${region.name}</span>
                     <span class="warning-indicator ${warningClass}">${warningText}</span>
                     <span>${(region.avgSalinity * 100).toFixed(1)}%</span>
@@ -1543,7 +1622,34 @@
                 top5ListEl.appendChild(li);
             });
 
-            console.log(`✅ 已更新TOP5列表，显示盐碱化程度最高的5个区域（共${regionAverages.length}个区域）`);
+            // 更新分页信息
+            const pageInfoEl = document.getElementById('pageInfo');
+            if (pageInfoEl) {
+                pageInfoEl.textContent = `第 ${currentPage} 页 / 共 ${totalPages} 页`;
+            }
+
+            // 更新按钮状态
+            const prevBtn = document.getElementById('prevPageBtn');
+            const nextBtn = document.getElementById('nextPageBtn');
+            if (prevBtn) prevBtn.disabled = currentPage === 1;
+            if (nextBtn) nextBtn.disabled = currentPage === totalPages;
+        }
+
+        // 上一页
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderPage();
+            }
+        }
+
+        // 下一页
+        function nextPage() {
+            const totalPages = Math.ceil(allRegions.length / itemsPerPage);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderPage();
+            }
         }
 
         // 显示通知
@@ -1665,6 +1771,10 @@
 
             // 初始化时间预警模块
             initTimeWarningModule();
+
+            // 绑定分页按钮事件
+            document.getElementById('prevPageBtn').addEventListener('click', prevPage);
+            document.getElementById('nextPageBtn').addEventListener('click', nextPage);
         });
 
         // 加载所有数据
@@ -1722,6 +1832,7 @@
                         params.forEach(param => {
                             result += `${param.seriesName}: ${param.value[1]}<br/>`;
                         });
+
                         return result;
                     }
                 },
@@ -2292,7 +2403,7 @@
 
                 // 构建ECharts series数据
                 const colors = ['#e92b77', '#f9cf67', '#5ab1ef', '#66ccff', '#66ffcc'];
-                const series = topRegions.map((region, index) => {
+                const series = topRegions.map((region, idx) => {
                     const data = sortedMonths.map(month => {
                         return regionMonthlyAvg[region][month] || 0;
                     });
@@ -2303,7 +2414,7 @@
                         data: data,
                         smooth: true,
                         lineStyle: { width: 2 },
-                        itemStyle: { color: colors[index] },
+                        itemStyle: { color: colors[idx] },
                         emphasis: {
                             focus: 'series'
                         }
@@ -2341,6 +2452,73 @@
             }
         }
 
+        // 在没有后端时，使用 CSV 数据生成趋势图（保证 updateRegionTrendChart 调用后备）
+        async function ensureRegionTrendData() {
+            try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 1500);
+                const res = await fetch('http://localhost:5000/api/monthly-data', { signal: controller.signal });
+                clearTimeout(timer);
+                if (res.ok) {
+                    // 后端可用，调用原来的函数
+                    updateRegionTrendChart();
+                } else {
+                    // 后端返回错误，使用 CSV 回退
+                    updateRegionTrendChartFromCSV();
+                }
+            } catch (e) {
+                // 请求失败，使用 CSV 回退
+                updateRegionTrendChartFromCSV();
+            }
+        }
+
+        // CSV 回退实现（简化版）
+        async function updateRegionTrendChartFromCSV(){
+            const chart = window.zhexianChart;
+            if(!chart) return;
+            const data = await loadPredictionsData();
+            if(!data || data.length===0) return;
+
+            // 聚合同 updateRegionTrendChartFromCSV 的逻辑（按区域按月平均）
+            const regionMonthly = {};
+            const monthsSet = new Set();
+            data.forEach(r => {
+                const region = r.region || '未知区域';
+                const month = r.month;
+                monthsSet.add(month);
+                if(!regionMonthly[region]) regionMonthly[region] = {};
+                if(!regionMonthly[region][month]) regionMonthly[region][month] = {sum:0,count:0};
+                regionMonthly[region][month].sum += convertNDIToSalinity(Number(r.salinity)||0)*100;
+                regionMonthly[region][month].count += 1;
+            });
+            const months = Array.from(monthsSet).sort();
+            const regionAvg = Object.keys(regionMonthly).map(region => ({region, avg: Object.values(regionMonthly[region]).reduce((s,c)=>s+(c.sum/c.count),0)/Math.max(1,Object.values(regionMonthly[region]).length)}));
+            const topRegions = regionAvg.sort((a,b)=>b.avg-a.avg).slice(0, 10).map(d=>d.region); // 展示前10以避免拥挤
+            const colors = ['#e92b77', '#f9cf67', '#5ab1ef', '#66ccff', '#66ffcc','#ff9999','#99cc66','#cc99ff','#ffcc66','#66ff99'];
+            const series = topRegions.map((region, idx) => ({
+                name: region,
+                type: 'line',
+                data: months.map(m => {
+                    const cell = regionMonthly[region][m];
+                    return cell ? (cell.sum / Math.max(1, cell.count)) : 0;
+                }),
+                smooth: true,
+                lineStyle: { width: 2 },
+                itemStyle: { color: colors[idx % colors.length] }
+            }));
+
+            chart.setOption({
+                legend: { data: topRegions },
+                xAxis: { data: months },
+                series
+            });
+        }
+
+        // 页面初始化后确保趋势图可用
+        document.addEventListener('DOMContentLoaded', function(){
+            // 其他初始化代码已在上面执行过，这里仅确保趋势图根据后端/CSV可用性加载
+            ensureRegionTrendData();
+        });
     </script>
 </body>
 </html>
